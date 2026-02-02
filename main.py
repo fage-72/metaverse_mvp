@@ -7,44 +7,37 @@ import random
 import os
 import shutil
 import uuid
-
-# [추가] OpenAI 라이브러리 임포트
-from openai import OpenAI
+import requests
+from datetime import datetime, timedelta
 
 app = FastAPI()
 
 # ==========================================
-# [중요] 여기에 OpenAI API 키를 붙여넣으세요!
+# [설정] 영화관 API 키 (테스트용 공용키)
 # ==========================================
-OPENAI_API_KEY = "sk......"  # 따옴표 안에 키 입력
-client = OpenAI(api_key=OPENAI_API_KEY)
+MOVIE_API_KEY = "4c0a47ab20c4af4debfd9408acffa986" 
 
-# AI의 성격 설정 (시스템 프롬프트)
-AI_SYSTEM_PROMPT = """
-"너는 '파이썬 메타버스'의 가이드인 '알파고'야. 여기는 FastAPI와 Phaser.js로 만들어진 세상이야. 유저는 화살표 키나 조이스틱으로 이동할 수 있어. +버튼을 누르면 사진이나 동영상을 공유할 수 있어. 질문에는 2문장 이내로 친절하게 답해줘."
-"""
-
-if not os.path.exists("static"):
-    os.makedirs("static")
-if not os.path.exists("uploads"):
-    os.makedirs("uploads")
+if not os.path.exists("static"): os.makedirs("static")
+if not os.path.exists("uploads"): os.makedirs("uploads")
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 connected_users = {}
+manager = None 
+
+# [캐시 저장소] 하루에 한 번만 호출하기 위함
+cached_movie_data = None
+last_fetch_date = None
 
 class ConnectionManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
-
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
         self.active_connections.append(websocket)
-
     def disconnect(self, websocket: WebSocket):
         self.active_connections.remove(websocket)
-
     async def broadcast(self, message: dict, exclude: WebSocket = None):
         msg_json = json.dumps(message)
         for connection in self.active_connections:
@@ -52,6 +45,45 @@ class ConnectionManager:
                 await connection.send_text(msg_json)
 
 manager = ConnectionManager()
+
+def get_box_office():
+    global cached_movie_data, last_fetch_date
+    
+    # 1. 어제 날짜 구하기
+    yesterday = datetime.now() - timedelta(days=1)
+    target_dt = yesterday.strftime("%Y%m%d")
+
+    # 2. 캐시 확인 (오늘 이미 가져온 데이터가 있으면 재활용)
+    if cached_movie_data is not None and last_fetch_date == target_dt:
+        print("⚡ 캐시된 영화 데이터 사용 (API 호출 X)")
+        return cached_movie_data
+
+    # 3. API 호출 (하루 최초 1회만 실행)
+    print("🌐 영화진흥위원회 API 실시간 호출 중...")
+    url = f"http://www.kobis.or.kr/kobisopenapi/webservice/rest/boxoffice/searchDailyBoxOfficeList.json?key={MOVIE_API_KEY}&targetDt={target_dt}"
+    
+    try:
+        res = requests.get(url)
+        data = res.json()
+        daily_list = data['boxOfficeResult']['dailyBoxOfficeList']
+        
+        top10 = []
+        for movie in daily_list[:10]: # 10위까지 가져오기
+            top10.append({ 
+                "rank": movie['rank'], 
+                "title": movie['movieNm'], 
+                "audiCnt": f"{int(movie['audiCnt']):,}명" 
+            })
+        
+        # 캐시에 저장
+        cached_movie_data = top10
+        last_fetch_date = target_dt
+        return top10
+    except Exception as e:
+        print(f"API 에러: {e}")
+        # 에러 발생 시 캐시된 옛날 데이터라도 있으면 반환
+        if cached_movie_data: return cached_movie_data
+        return [{"rank": "!", "title": "데이터 통신 오류", "audiCnt": "-"}]
 
 @app.get("/")
 async def get():
@@ -71,30 +103,14 @@ async def upload_file(file: UploadFile = File(...)):
 async def websocket_endpoint(websocket: WebSocket, client_id: str, nickname: str = "Unknown", character: str = "male1"):
     await manager.connect(websocket)
     
-    start_x = random.randint(100, 800)
-    start_y = random.randint(100, 600)
+    start_x, start_y = random.randint(100, 800), random.randint(100, 600)
     color = "0x" + "".join([random.choice("0123456789ABCDEF") for _ in range(6)])
     
-    connected_users[client_id] = {
-        "x": start_x, "y": start_y, "color": color, "nickname": nickname, "character": character
-    }
+    connected_users[client_id] = {"x": start_x, "y": start_y, "color": color, "nickname": nickname, "character": character}
 
     try:
-        await websocket.send_text(json.dumps({
-            "type": "current_players",
-            "players": connected_users,
-            "my_id": client_id
-        }))
-        
-        await manager.broadcast({
-            "type": "new_player",
-            "id": client_id,
-            "x": start_x,
-            "y": start_y,
-            "color": color,
-            "nickname": nickname,
-            "character": character
-        }, exclude=websocket)
+        await websocket.send_text(json.dumps({"type": "current_players", "players": connected_users, "my_id": client_id}))
+        await manager.broadcast({"type": "new_player", "id": client_id, "x": start_x, "y": start_y, "color": color, "nickname": nickname, "character": character}, exclude=websocket)
 
         while True:
             data = await websocket.receive_text()
@@ -103,58 +119,21 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str, nickname: str
             if data_json["type"] == "move":
                 connected_users[client_id]["x"] = data_json["x"]
                 connected_users[client_id]["y"] = data_json["y"]
-                await manager.broadcast({
-                    "type": "player_moved",
-                    "id": client_id,
-                    "x": data_json["x"],
-                    "y": data_json["y"]
-                }, exclude=websocket)
+                await manager.broadcast({"type": "player_moved", "id": client_id, "x": data_json["x"], "y": data_json["y"]}, exclude=websocket)
 
             elif data_json["type"] == "chat":
-                # 1. 일반 채팅 전송
-                await manager.broadcast({
-                    "type": "chat_msg",
-                    "id": client_id,
-                    "msg": data_json["msg"]
-                })
-
-                # [추가] 2. AI 호출 감지 (@AI)
-                if "@AI" in data_json["msg"] or "@ai" in data_json["msg"]:
-                    user_query = data_json["msg"].replace("@AI", "").replace("@ai", "").strip()
-                    
-                    try:
-                        # OpenAI API 호출
-                        response = client.chat.completions.create(
-                            model="gpt-3.5-turbo", # 또는 gpt-4
-                            messages=[
-                                {"role": "system", "content": AI_SYSTEM_PROMPT},
-                                {"role": "user", "content": user_query}
-                            ],
-                            max_tokens=150
-                        )
-                        ai_reply = response.choices[0].message.content
-
-                        # AI 답변 브로드캐스트 (ID를 AI_NPC로 고정)
-                        await manager.broadcast({
-                            "type": "chat_msg",
-                            "id": "AI_NPC", # 프론트엔드에서 미리 만들어둔 NPC ID
-                            "msg": ai_reply
-                        })
-                    except Exception as e:
-                        print(f"OpenAI Error: {e}")
+                await manager.broadcast({"type": "chat_msg", "id": client_id, "msg": data_json["msg"]})
 
             elif data_json["type"] == "chat_img": 
-                await manager.broadcast({
-                    "type": "chat_img_msg",
-                    "id": client_id,
-                    "url": data_json["url"],
-                    "mediaType": data_json.get("mediaType", "img")
-                })
+                await manager.broadcast({"type": "chat_img_msg", "id": client_id, "url": data_json["url"], "mediaType": data_json.get("mediaType", "img")})
+            
+            elif data_json["type"] == "req_movie_data":
+                movie_data = get_box_office()
+                await websocket.send_text(json.dumps({"type": "res_movie_data", "data": movie_data}))
 
     except WebSocketDisconnect:
         manager.disconnect(websocket)
-        if client_id in connected_users:
-            del connected_users[client_id]
+        if client_id in connected_users: del connected_users[client_id]
         await manager.broadcast({"type": "player_disconnected", "id": client_id})
 
 if __name__ == "__main__":

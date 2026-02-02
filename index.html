@@ -2,127 +2,149 @@
 <html lang="ko">
 <head>
     <meta charset="utf-8">
-    <title>Metaverse AI NPC</title>
+    <title>Metaverse Real Seoul</title>
     <style> 
         body { margin: 0; overflow: hidden; background: #111; font-family: 'Malgun Gothic', sans-serif; }
         
-        #login-screen {
+        /* [추가] 팝업 뒷배경 (어둡게 처리 + 클릭시 닫힘) */
+        #popup-overlay {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.9); 
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-            z-index: 2000;
+            background: rgba(0, 0, 0, 0.5); /* 반투명 검은색 */
+            z-index: 2500; display: none; cursor: pointer;
         }
-        #login-box {
-            background: white; padding: 30px; border-radius: 15px; text-align: center; width: 400px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+
+        /* 팝업 공통 */
+        .popup-window {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 600px; max-height: 80vh; overflow-y: auto;
+            background: white; border-radius: 15px; padding: 25px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); z-index: 3000; display: none; text-align: center;
         }
-        #nicknameInput {
-            width: 80%; padding: 12px; font-size: 16px; 
-            border: 2px solid #ddd; border-radius: 8px; margin: 20px 0; outline: none; text-align: center;
-        }
-        .char-label { margin: 10px 0 5px; font-size: 14px; color: #666; font-weight: bold; text-align: left; padding-left: 25px; }
+        .popup-window::-webkit-scrollbar { width: 8px; }
+        .popup-window::-webkit-scrollbar-thumb { background: #666; border-radius: 4px; }
+        .popup-window::-webkit-scrollbar-track { background: #222; }
+
+        .info-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .info-table th { background: #f8f9fa; padding: 12px; color: #555; position: sticky; top: 0; z-index: 10; }
+        .info-table td { padding: 12px; border-bottom: 1px solid #eee; font-weight: bold; }
+        
+        /* 1. 영화관 스타일 (다크) */
+        #movie-popup { background: #111; color: white; border: 2px solid #d4af37; }
+        #movie-popup h2 { color: #d4af37; margin-bottom: 5px; }
+        #movie-popup th { background: #333; color: #d4af37; border-bottom: 2px solid #d4af37; }
+        #movie-popup td { border-bottom: 1px solid #333; }
+        .rank-num { font-size: 18px; font-weight: bold; color: #e50914; font-style: italic; }
+        .movie-link { color: #fff; text-decoration: none; display: block; transition: 0.2s; }
+        .movie-link:hover { color: #d4af37; transform: scale(1.05); }
+
+        /* 2. 노마드 & 코인 스타일 */
+        .live-badge { background: red; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px; animation: blink 1.5s infinite; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+        #crypto-popup { background: #1a1a2e; color: white; border: 2px solid #0f3460; }
+        #crypto-popup th { background: #16213e; color: #a0a0a0; }
+        #crypto-popup td { border-bottom: 1px solid #16213e; }
+        .crypto-price { font-family: 'Consolas', monospace; font-size: 18px; color: #e94560; }
+        .up { color: #e53935; } .down { color: #1e88e5; }
+
+        /* 로그인 UI */
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 2000; }
+        #login-box { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 400px; }
+        #nicknameInput { width: 80%; padding: 12px; margin: 20px 0; text-align: center; }
+        #startBtn { width: 90%; padding: 12px; background: #4CAF50; color: white; border: none; cursor: pointer; }
+        #chat-container { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 420px; z-index: 1000; display: none; }
+        .input-group { display: flex; gap: 10px; }
+        #chatInput { flex-grow: 1; padding: 15px; border-radius: 30px; border: 3px solid #4CAF50; }
+        #uploadBtn { width: 54px; height: 54px; border-radius: 50%; background: #2196F3; color: white; border: none; cursor: pointer; }
         .char-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
-        .char-option {
-            width: 50px; height: 50px; border: 3px solid transparent; border-radius: 10px;
-            cursor: pointer; object-fit: cover; background: #eee; transition: 0.2s;
-        }
-        .char-option:hover { transform: scale(1.1); }
+        .char-option { width: 50px; height: 50px; border: 3px solid transparent; border-radius: 10px; cursor: pointer; background: #eee; }
         .char-option.selected { border-color: #4CAF50; background: #e8f5e9; transform: scale(1.1); }
-
-        #startBtn {
-            width: 90%; padding: 12px; font-size: 16px; background: #4CAF50; color: white;
-            border: none; border-radius: 8px; cursor: pointer; font-weight: bold;
-        }
-
-        #chat-container {
-            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); 
-            width: 420px; z-index: 1000; display: none;
-        }
-        .input-group { display: flex; gap: 10px; align-items: center; }
-        #chatInput {
-            flex-grow: 1; padding: 15px 25px; border-radius: 30px; 
-            border: 3px solid #4CAF50; outline: none; background: rgba(255, 255, 255, 0.95);
-            font-size: 16px; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
-        }
-        #uploadBtn {
-            width: 54px; height: 54px; border-radius: 50%; border: none;
-            background: #2196F3; color: white; font-size: 30px; cursor: pointer;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center;
-        }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
 </head>
 <body>
 
-<div id="login-screen">
-    <div id="login-box">
-        <h2 style="margin-top:0;">캐릭터 선택</h2>
-        <div class="char-label">남자 캐릭터</div>
-        <div class="char-row">
-            <img src="/static/male1.png" class="char-option selected" data-char="male1">
-            <img src="/static/male2.png" class="char-option" data-char="male2">
-            <img src="/static/male3.png" class="char-option" data-char="male3">
-            <img src="/static/male4.png" class="char-option" data-char="male4">
-            <img src="/static/male5.png" class="char-option" data-char="male5">
-        </div>
-        <div class="char-label">여자 캐릭터</div>
-        <div class="char-row">
-            <img src="/static/female1.png" class="char-option" data-char="female1">
-            <img src="/static/female2.png" class="char-option" data-char="female2">
-            <img src="/static/female3.png" class="char-option" data-char="female3">
-            <img src="/static/female4.png" class="char-option" data-char="female4">
-            <img src="/static/female5.png" class="char-option" data-char="female5">
-        </div>
-        <input type="text" id="nicknameInput" placeholder="닉네임 (최대 8자)" maxlength="8" autocomplete="off">
-        <br>
-        <button id="startBtn">입장하기</button>
-    </div>
+<div id="popup-overlay" onclick="closeAllPopups()"></div>
+
+<div id="movie-popup" class="popup-window">
+    <span style="position:absolute; top:15px; right:20px; font-size:24px; cursor:pointer;" onclick="closePopup('movie')">×</span>
+    <h2 style="margin:0;">🎬 BOX OFFICE (TOP 10)</h2>
+    <p style="font-size:12px; color:#aaa;">Data by KOBIS (Daily)</p>
+    <table class="info-table">
+        <thead><tr><th style="width:15%">순위</th><th>영화 제목 (검색)</th><th style="width:25%">관객수</th></tr></thead>
+        <tbody id="movie-list-body"><tr><td colspan="3" style="padding:20px;">데이터 로딩 중...</td></tr></tbody>
+    </table>
+    <br><button style="background:#d4af37; color:black; border:none; padding:10px 20px; font-weight:bold; cursor:pointer;" onclick="closePopup('movie')">닫기</button>
 </div>
 
-<div id="chat-container">
-    <div class="input-group">
-        <input type="text" id="chatInput" placeholder="대화 입력 (Enter)" autocomplete="off">
-        <button id="uploadBtn">+</button>
+<div id="nomad-popup" class="popup-window">
+    <span style="position:absolute; top:15px; right:20px; font-size:24px; cursor:pointer;" onclick="closePopup('nomad')">×</span>
+    <h2 style="margin:0;"><span class="live-badge">LIVE</span> K-워케이션 현황</h2>
+    <table class="info-table">
+        <thead><tr><th>도시</th><th>날씨</th><th>노마드 수</th><th>쾌적도</th></tr></thead>
+        <tbody>
+            <tr><td>🏝️ 제주</td><td>☀️ 맑음</td><td><span id="n-jeju">452</span></td><td style="color:green">98.5</td></tr>
+            <tr><td>🏙️ 서울</td><td>☁️ 흐림</td><td><span id="n-seoul">1,203</span></td><td style="color:orange">72.1</td></tr>
+            <tr><td>🌊 강릉</td><td>🌧️ 비</td><td><span id="n-kang">210</span></td><td style="color:blue">85.4</td></tr>
+        </tbody>
+    </table>
+    <br><button onclick="closePopup('nomad')">닫기</button>
+</div>
+
+<div id="crypto-popup" class="popup-window">
+    <span style="position:absolute; top:15px; right:20px; font-size:24px; cursor:pointer;" onclick="closePopup('crypto')">×</span>
+    <h2 style="margin:0; color:#4cc9f0;">💎 실시간 코인 시세</h2>
+    <table class="info-table">
+        <thead><tr><th>코인명</th><th>현재가 (USDT)</th><th>변동률</th></tr></thead>
+        <tbody>
+            <tr><td>🌕 <b>BTC</b></td><td class="crypto-price" id="c-btc">96,500.00</td><td id="c-btc-p" class="up">+1.2%</td></tr>
+            <tr><td>💠 <b>ETH</b></td><td class="crypto-price" id="c-eth">2,840.50</td><td id="c-eth-p" class="down">-0.5%</td></tr>
+            <tr><td>🐶 <b>DOGE</b></td><td class="crypto-price" id="c-doge">0.3200</td><td id="c-doge-p" class="up">+5.4%</td></tr>
+        </tbody>
+    </table>
+    <br><button onclick="closePopup('crypto')">닫기</button>
+</div>
+
+<div id="login-screen">
+    <div id="login-box">
+        <h2>캐릭터 선택</h2>
+        <div class="char-row"><img src="/static/male1.png" class="char-option selected" data-char="male1"><img src="/static/male2.png" class="char-option" data-char="male2"></div>
+        <div class="char-row"><img src="/static/female1.png" class="char-option" data-char="female1"><img src="/static/female2.png" class="char-option" data-char="female2"></div>
+        <input type="text" id="nicknameInput" placeholder="닉네임"><br><button id="startBtn">입장하기</button>
     </div>
-    <input type="file" id="fileInput" style="display: none;">
+</div>
+<div id="chat-container">
+    <div class="input-group"><input type="text" id="chatInput"><button id="uploadBtn">+</button></div>
+    <input type="file" id="fileInput" style="display:none;">
 </div>
 
 <script>
-    const config = {
-        type: Phaser.AUTO,
-        width: window.innerWidth,
-        height: window.innerHeight,
-        backgroundColor: '#2d2d2d',
-        render: { pixelArt: false, antialias: true, roundPixels: false },
-        physics: { default: 'arcade', arcade: { debug: false } },
-        scene: { preload: preload, create: create, update: update }
-    };
-
+    const config = { type: Phaser.AUTO, width: window.innerWidth, height: window.innerHeight, backgroundColor: '#2d2d2d', physics: { default: 'arcade' }, scene: { preload: preload, create: create, update: update } };
     const game = new Phaser.Game(config);
 
-    let socket;
-    let myId;
-    let myNickname;
-    let myCharacter = "male1"; 
-    let myPlayer;       
-    let otherPlayers = {}; 
-    let cursors;        
-    let isConnected = false;
-    let sceneContext;
-    let joyStick; let joyCursor; 
+    let socket, myId, myPlayer, cursors, joyStick, joyCursor;
+    let otherPlayers = {}; let isConnected = false; let sceneContext;
+    let myCharacter = "male1";
+    let cinemaObj, nomadObj, cryptoObj;
+    let activePopup = null; let updateInterval = null;
 
     function preload() {
-        this.load.image('background', '/static/bg.png');
-        for (let i = 1; i <= 5; i++) {
-            this.load.image(`male${i}`, `/static/male${i}.png`);
-            this.load.image(`female${i}`, `/static/female${i}.png`);
+        // [중요] 캐시 방지 코드(?v=...) 적용: 배경, 아이콘, 캐릭터 모두 항상 최신 파일 로드
+        const v = new Date().getTime();
+        this.load.image('background', '/static/bg.png?v=' + v);
+        this.load.image('img_cinema', '/static/cinema.png?v=' + v);
+        this.load.image('img_nomad', '/static/nomad.png?v=' + v);
+        this.load.image('img_bitcoin', '/static/bitcoin.png?v=' + v);
+
+        for (let i = 1; i <= 5; i++) { 
+            this.load.image(`male${i}`, `/static/male${i}.png?v=` + v); 
+            this.load.image(`female${i}`, `/static/female${i}.png?v=` + v); 
         }
         this.load.plugin('rexvirtualjoystickplugin', 'https://cdn.jsdelivr.net/npm/phaser3-rex-plugins@1.1.57/dist/rexvirtualjoystickplugin.min.js', true);
     }
 
     function create() {
         sceneContext = this;
-
+        // 배경
         if (this.textures.exists('background')) {
             const bg = this.add.image(0, 0, 'background').setOrigin(0, 0);
             this.physics.world.setBounds(0, 0, bg.width, bg.height);
@@ -132,223 +154,186 @@
             this.cameras.main.setBounds(0, 0, 2000, 2000);
         }
 
-        // [추가] AI NPC 생성 함수 호출 (맵 중앙 배치)
-        createNPC(this, 300, 300, 'AI 알파고', 'female1');
+        // 오브젝트 배치 (3D 아이콘 사용)
+        createCinema(this, 500, 100);
+        createNomadDesk(this, 500, 300);
+        createCryptoATM(this, 700, 300);
 
-        joyStick = this.plugins.get('rexvirtualjoystickplugin').add(this, {
-            x: 100, y: window.innerHeight - 100,
-            radius: 60, base: this.add.circle(0, 0, 60, 0x888888, 0.5), thumb: this.add.circle(0, 0, 30, 0xcccccc, 0.8),
-            dir: '8dir', forceMin: 16, enable: true
-        });
+        // 조이스틱
+        joyStick = this.plugins.get('rexvirtualjoystickplugin').add(this, { x: 100, y: window.innerHeight - 100, radius: 60, base: this.add.circle(0,0,60,0x888888,0.5), thumb: this.add.circle(0,0,30,0xcccccc,0.8), dir: '8dir', forceMin: 16, enable: true });
         joyCursor = joyStick.createCursorKeys();
-        joyStick.base.setScrollFactor(0).setDepth(1000);
-        joyStick.thumb.setScrollFactor(0).setDepth(1001);
+        joyStick.base.setScrollFactor(0).setDepth(1000); joyStick.thumb.setScrollFactor(0).setDepth(1001);
         this.scale.on('resize', (gameSize) => { joyStick.setPosition(100, gameSize.height - 100); });
-
-        // --- UI 로직 ---
-        const loginScreen = document.getElementById('login-screen');
-        const nicknameInput = document.getElementById('nicknameInput');
-        const startBtn = document.getElementById('startBtn');
-        const chatContainer = document.getElementById('chat-container');
-        const chatInput = document.getElementById('chatInput');
-        const uploadBtn = document.getElementById('uploadBtn');
-        const fileInput = document.getElementById('fileInput');
         
-        const charOptions = document.querySelectorAll('.char-option');
-        charOptions.forEach(opt => {
-            opt.addEventListener('click', () => {
-                charOptions.forEach(o => o.classList.remove('selected'));
-                opt.classList.add('selected');
-                myCharacter = opt.getAttribute('data-char');
-            });
-        });
-
-        nicknameInput.focus();
-
-        const joinGame = () => {
-            const name = nicknameInput.value.trim();
-            if (name === "") { alert("닉네임을 입력해주세요!"); return; }
-            myNickname = name;
-            loginScreen.style.display = 'none';
-            chatContainer.style.display = 'block';
-            connectToServer(name, myCharacter);
-        };
-
-        startBtn.addEventListener('click', joinGame);
-        nicknameInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') joinGame(); });
-
-        chatInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && chatInput.value.trim() !== "") {
-                if (isConnected) {
-                    socket.send(JSON.stringify({ type: 'chat', msg: chatInput.value }));
-                    chatInput.value = ''; document.body.focus();
-                }
-            }
-        });
-
-        uploadBtn.addEventListener('click', () => { fileInput.click(); });
-        fileInput.addEventListener('change', async () => {
-            if (fileInput.files.length > 0) {
-                const file = fileInput.files[0];
-                const formData = new FormData();
-                formData.append("file", file);
-                let mType = 'file';
-                if (file.type.startsWith('image/')) mType = 'img';
-                else if (file.type.startsWith('video/')) mType = 'video';
-                try {
-                    const response = await fetch('/upload', { method: 'POST', body: formData });
-                    const result = await response.json();
-                    if (result.url && isConnected) {
-                        socket.send(JSON.stringify({ type: 'chat_img', mediaType: mType, url: result.url }));
-                    }
-                } catch (err) { alert("전송 실패!"); }
-                fileInput.value = ''; document.body.focus();
-            }
-        });
-
+        setupUI();
         cursors = this.input.keyboard.createCursorKeys();
         this.input.keyboard.disableGlobalCapture();
     }
 
-    // [추가] NPC 생성 함수
-    function createNPC(scene, x, y, name, skin) {
-        let character;
-        if (scene.textures.exists(skin)) {
-            character = scene.add.sprite(0, 0, skin);
-            character.setDisplaySize(50, 50); // NPC는 조금 더 크게
-            character.setTint(0xffd700); // 황금색 틴트 (특별해보이게)
-        } else { character = scene.add.circle(0, 0, 25, 0xffd700); }
+    // --- [오브젝트 생성 함수: 이미지 적용] ---
+    function createCinema(scene, x, y) {
+        const building = scene.add.image(0, 0, 'img_cinema');
+        building.setDisplaySize(150, 150); // 크기 조절
+
+        const signText = scene.add.text(0, -80, "🍿 CGV BOX", { fontSize: '14px', fill: '#fff', stroke:'#000', strokeThickness:3 }).setOrigin(0.5);
+        const helpText = scene.add.text(0, 60, "영화 순위\n(Click)", { fontSize: '12px', fill: '#fff', backgroundColor: '#e50914', padding: {x:5,y:2}, align:'center' }).setOrigin(0.5);
         
-        const text = scene.add.text(0, -40, name + "\n(AI)", { 
-            fontSize: '14px', fill: '#FFD700', align: 'center', stroke: '#000', strokeThickness: 4 
-        }).setOrigin(0.5);
-        
-        const npcContainer = scene.add.container(x, y, [character, text]);
-        scene.physics.world.enable(npcContainer);
-        npcContainer.body.setImmovable(true); // 밀리지 않음
-        
-        // 중요: otherPlayers 목록에 "AI_NPC"라는 ID로 등록해둬야 채팅 말풍선이 뜸
-        otherPlayers["AI_NPC"] = npcContainer;
+        cinemaObj = scene.add.container(x, y, [building, signText, helpText]); 
+        cinemaObj.setSize(120, 120); 
+        scene.physics.world.enable(cinemaObj); cinemaObj.body.setImmovable(true);
     }
-
-    function connectToServer(nickname, character) {
-        myId = 'user_' + Math.floor(Math.random() * 10000);
-        const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-        socket = new WebSocket(`${protocol}${window.location.host}/ws/${myId}?nickname=${encodeURIComponent(nickname)}&character=${character}`);
-
-        socket.onopen = () => { isConnected = true; };
-        socket.onmessage = (event) => { handleSocketMessage(sceneContext, JSON.parse(event.data)); };
+    function createNomadDesk(scene, x, y) {
+        const desk = scene.add.image(0, 0, 'img_nomad');
+        desk.setDisplaySize(100, 100);
+        const text = scene.add.text(0, -60, "📊 노마드", { fontSize: '12px', fill: '#fff', backgroundColor: '#2196F3', padding: {x:5, y:2} }).setOrigin(0.5);
+        
+        nomadObj = scene.add.container(x, y, [desk, text]); 
+        nomadObj.setSize(80, 80);
+        scene.physics.world.enable(nomadObj); nomadObj.body.setImmovable(true);
+    }
+    function createCryptoATM(scene, x, y) {
+        const atm = scene.add.image(0, 0, 'img_bitcoin');
+        atm.setDisplaySize(80, 120);
+        const text = scene.add.text(0, -70, "💎 BITCOIN", { fontSize: '12px', fill: '#fff', backgroundColor: '#5f27cd', padding: {x:5, y:2} }).setOrigin(0.5);
+        
+        cryptoObj = scene.add.container(x, y, [atm, text]); 
+        cryptoObj.setSize(60, 90);
+        scene.physics.world.enable(cryptoObj); cryptoObj.body.setImmovable(true);
     }
 
     function update() {
         if (!isConnected || !myPlayer) return;
         const speed = 250; let moved = false; myPlayer.body.setVelocity(0);
         if (document.activeElement === document.getElementById('chatInput')) return;
+        
         const left = cursors.left.isDown || joyCursor.left.isDown;
         const right = cursors.right.isDown || joyCursor.right.isDown;
         const up = cursors.up.isDown || joyCursor.up.isDown;
         const down = cursors.down.isDown || joyCursor.down.isDown;
-        if (left) { myPlayer.body.setVelocityX(-speed); moved = true; } 
-        else if (right) { myPlayer.body.setVelocityX(speed); moved = true; }
-        if (up) { myPlayer.body.setVelocityY(-speed); moved = true; } 
-        else if (down) { myPlayer.body.setVelocityY(speed); moved = true; }
-        if (moved) socket.send(JSON.stringify({ type: 'move', x: myPlayer.x, y: myPlayer.y }));
+        if(left){ myPlayer.body.setVelocityX(-speed); moved=true; } else if(right){ myPlayer.body.setVelocityX(speed); moved=true; }
+        if(up){ myPlayer.body.setVelocityY(-speed); moved=true; } else if(down){ myPlayer.body.setVelocityY(speed); moved=true; }
+        if(moved) socket.send(JSON.stringify({ type: 'move', x: myPlayer.x, y: myPlayer.y }));
+
+        checkInteraction(myPlayer, cinemaObj, 'movie');
+        checkInteraction(myPlayer, nomadObj, 'nomad');
+        checkInteraction(myPlayer, cryptoObj, 'crypto');
     }
 
-    function handleSocketMessage(scene, data) {
-        switch (data.type) {
-            case 'current_players':
-                Object.keys(data.players).forEach((id) => {
-                    if (id === data.my_id) createMyPlayer(scene, data.players[id]);
-                    else addOtherPlayer(scene, id, data.players[id]);
-                });
-                break;
-            case 'new_player': addOtherPlayer(scene, data.id, data); break;
-            case 'player_moved': if (otherPlayers[data.id]) otherPlayers[data.id].setPosition(data.x, data.y); break;
-            
-            case 'chat_msg':
-                // 내 메시지 or 다른 유저(및 AI) 메시지 처리
-                if (data.id === myId) showChatBubble(scene, myPlayer, data.msg);
-                else if (otherPlayers[data.id]) showChatBubble(scene, otherPlayers[data.id], data.msg);
-                break;
-                
-            case 'chat_img_msg':
-                const target = (data.id === myId) ? myPlayer : otherPlayers[data.id];
-                if (target) {
-                    if (data.mediaType === 'img') showImageBubble(scene, target, data.url);
-                    else if (data.mediaType === 'video') showVideoBubble(scene, target, data.url);
-                    else showFileBubble(scene, target, data.url);
-                }
-                break;
-            case 'player_disconnected':
-                if (otherPlayers[data.id]) { otherPlayers[data.id].destroy(); delete otherPlayers[data.id]; }
-                break;
+    function checkInteraction(player, object, type) {
+        if (!object) return;
+        const dist = Phaser.Math.Distance.Between(player.x, player.y, object.x, object.y);
+        const limit = (type === 'movie') ? 120 : 80;
+        if (dist < limit) {
+            if (activePopup !== type) {
+                openPopup(type);
+                if(type === 'movie') socket.send(JSON.stringify({ type: 'req_movie_data' }));
+            }
+        } else {
+            if (activePopup === type) closePopup(type);
         }
     }
 
-    function createMyPlayer(scene, info) {
-        let character;
-        const charKey = info.character || 'male1';
-        if (scene.textures.exists(charKey)) { character = scene.add.sprite(0, 0, charKey); character.setDisplaySize(40, 40); } 
-        else { character = scene.add.circle(0, 0, 20, parseInt(info.color)); }
-        const text = scene.add.text(0, -35, info.nickname, { fontSize: '14px', fill: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-        myPlayer = scene.add.container(info.x, info.y, [character, text]);
-        myPlayer.setSize(40, 40);
-        scene.physics.world.enable(myPlayer);
+    // [팝업 열기: 뒷배경도 같이 열림]
+    function openPopup(type) {
+        closeAllPopups();
+        activePopup = type;
+        document.getElementById(type + '-popup').style.display = 'block';
+        document.getElementById('popup-overlay').style.display = 'block';
+        if (type !== 'movie') {
+            if (!updateInterval) {
+                updateData(); updateInterval = setInterval(updateData, 2000);
+            }
+        }
+    }
+    // [팝업 닫기: 뒷배경도 같이 닫힘]
+    function closePopup(type) {
+        if (activePopup === type) {
+            document.getElementById(type + '-popup').style.display = 'none';
+            document.getElementById('popup-overlay').style.display = 'none';
+            activePopup = null;
+            if (updateInterval) { clearInterval(updateInterval); updateInterval = null; }
+        }
+    }
+    function closeAllPopups() {
+        document.querySelectorAll('.popup-window').forEach(el => el.style.display = 'none');
+        document.getElementById('popup-overlay').style.display = 'none';
+        activePopup = null;
+    }
+
+    function updateData() {
+        if (activePopup === 'nomad') {
+            ['jeju', 'seoul', 'kang'].forEach(city => {
+                const el = document.getElementById('n-'+city);
+                let val = parseInt(el.innerText.replace(/,/g,''));
+                el.innerText = (val + Math.floor(Math.random()*7)-3).toLocaleString();
+            });
+        } else if (activePopup === 'crypto') {
+            updateCryptoPrice('c-btc', 96500, 200);
+            updateCryptoPrice('c-eth', 2840, 10);
+            updateCryptoPrice('c-doge', 0.32, 0.005);
+        }
+    }
+    function updateCryptoPrice(id, base, variance) {
+        const el = document.getElementById(id); const pel = document.getElementById(id+'-p');
+        let cur = parseFloat(el.innerText.replace(/,/g,'')); if(isNaN(cur)) cur=base;
+        const change = (Math.random()*variance*2)-variance;
+        let next = cur+change;
+        el.innerText = next>100 ? next.toLocaleString(undefined,{maximumFractionDigits:2}) : next.toFixed(4);
+        if(change>0) { el.style.color='#e94560'; pel.className='up'; pel.innerText='▲ '+(Math.random()).toFixed(2)+'%'; }
+        else { el.style.color='#4cc9f0'; pel.className='down'; pel.innerText='▼ '+(Math.random()).toFixed(2)+'%'; }
+    }
+
+    function handleSocketMessage(scene, data) {
+        if(data.type==='current_players') Object.keys(data.players).forEach(id => { if(id===data.my_id) createMyPlayer(scene, data.players[id]); else addOtherPlayer(scene, id, data.players[id]); });
+        else if(data.type==='new_player') addOtherPlayer(scene, data.id, data);
+        else if(data.type==='player_moved' && otherPlayers[data.id]) otherPlayers[data.id].setPosition(data.x, data.y);
+        else if(data.type==='chat_msg') { const target = data.id===myId ? myPlayer : otherPlayers[data.id]; if(target) showChatBubble(scene, target, data.msg); }
+        else if(data.type==='chat_img_msg') { const target = data.id===myId ? myPlayer : otherPlayers[data.id]; if(target) { if(data.mediaType==='img') showImageBubble(scene, target, data.url); else if(data.mediaType==='video') showVideoBubble(scene, target, data.url); else showFileBubble(scene, target, data.url); }}
+        else if(data.type==='player_disconnected' && otherPlayers[data.id]) { otherPlayers[data.id].destroy(); delete otherPlayers[data.id]; }
+        
+        // [영화 데이터 10개 렌더링 + 네이버 링크]
+        else if(data.type === 'res_movie_data') {
+            const listBody = document.getElementById('movie-list-body'); listBody.innerHTML = "";
+            data.data.forEach(movie => {
+                const searchUrl = `https://search.naver.com/search.naver?query=${encodeURIComponent(movie.title)} 영화`;
+                const row = `<tr>
+                    <td class="rank-num">${movie.rank}</td>
+                    <td><a href="${searchUrl}" target="_blank" class="movie-link">${movie.title} 🔗</a></td>
+                    <td>${movie.audiCnt}</td>
+                </tr>`;
+                listBody.innerHTML += row;
+            });
+        }
+    }
+
+    function setupUI(){const charOptions=document.querySelectorAll('.char-option');charOptions.forEach(opt=>opt.addEventListener('click',()=> {charOptions.forEach(o=>o.classList.remove('selected'));opt.classList.add('selected');myCharacter=opt.getAttribute('data-char');}));document.getElementById('startBtn').addEventListener('click',()=>{const name=document.getElementById('nicknameInput').value.trim();if(!name)return alert("닉네임!");myNickname=name;document.getElementById('login-screen').style.display='none';document.getElementById('chat-container').style.display='block';connectToServer(name,myCharacter);});document.getElementById('chatInput').addEventListener('keydown',(e)=>{if(e.key==='Enter'&&isConnected){socket.send(JSON.stringify({type:'chat',msg:e.target.value}));e.target.value='';document.body.focus();}});document.getElementById('uploadBtn').addEventListener('click',()=>document.getElementById('fileInput').click());document.getElementById('fileInput').addEventListener('change',async(e)=>{if(e.target.files.length>0){const fd=new FormData();fd.append("file",e.target.files[0]);const res=await fetch('/upload',{method:'POST',body:fd});const data=await res.json();let mt=e.target.files[0].type.startsWith('image')?'img':(e.target.files[0].type.startsWith('video')?'video':'file');socket.send(JSON.stringify({type:'chat_img',mediaType:mt,url:data.url}));e.target.value='';document.body.focus();}});}
+    function connectToServer(n,c){myId='u_'+Math.floor(Math.random()*10000);const p=window.location.protocol==='https:'?'wss://':'ws://';socket=new WebSocket(`${p}${window.location.host}/ws/${myId}?nickname=${encodeURIComponent(n)}&character=${c}`);socket.onopen=()=>isConnected=true;socket.onmessage=(e)=>handleSocketMessage(sceneContext,JSON.parse(e.data));}
+    
+    // [캐릭터 생성: 크기 80x80으로 확대 적용]
+    function createMyPlayer(s,i){
+        let c=s.textures.exists(i.character)?s.add.sprite(0,0,i.character):s.add.circle(0,0,20,parseInt(i.color));
+        if(c.setDisplaySize) c.setDisplaySize(80,80); // [확대]
+        const t=s.add.text(0,-55,i.nickname,{fontSize:'14px',fill:'#fff'}).setOrigin(0.5);
+        myPlayer=s.add.container(i.x,i.y,[c,t]);
+        myPlayer.setSize(80,80); // [확대] 충돌박스
+        s.physics.world.enable(myPlayer);
         myPlayer.body.setCollideWorldBounds(true);
-        scene.cameras.main.startFollow(myPlayer);
+        s.cameras.main.startFollow(myPlayer);
     }
-
-    function addOtherPlayer(scene, id, info) {
-        let character;
-        const charKey = info.character || 'male1';
-        if (scene.textures.exists(charKey)) { character = scene.add.sprite(0, 0, charKey); character.setDisplaySize(40, 40); character.setTint(0xcccccc); } 
-        else { character = scene.add.circle(0, 0, 20, parseInt(info.color)); }
-        const displayName = info.nickname ? info.nickname : id;
-        const text = scene.add.text(0, -35, displayName, { fontSize: '14px', fill: '#eee', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
-        otherPlayers[id] = scene.add.container(info.x, info.y, [character, text]);
+    
+    function addOtherPlayer(s,id,i){
+        let c=s.textures.exists(i.character)?s.add.sprite(0,0,i.character):s.add.circle(0,0,20,parseInt(i.color));
+        if(c.setDisplaySize) c.setDisplaySize(80,80); // [확대]
+        c.setTint(0xccc);
+        const t=s.add.text(0,-55,i.nickname?i.nickname:id,{fontSize:'14px',fill:'#eee'}).setOrigin(0.5);
+        otherPlayers[id]=s.add.container(i.x,i.y,[c,t]);
     }
-
-    function clearBubble(container) { if (container.chatBubble) { container.chatBubble.destroy(); container.chatBubble = null; } }
-    function attachBubble(scene, container, content, duration) {
-        container.add(content); container.chatBubble = content;
-        scene.time.delayedCall(duration, () => { if (container.chatBubble === content) { container.chatBubble.destroy(); container.chatBubble = null; } });
-    }
-    function createBubbleFrame(scene, container, content, duration) {
-        const bg = scene.add.rectangle(0, -110, content.displayWidth + 10, content.displayHeight + 10, 0xffffff);
-        bg.setStrokeStyle(2, 0x000000);
-        const group = scene.add.container(0, 0, [bg, content]);
-        attachBubble(scene, container, group, duration);
-    }
-    function showChatBubble(scene, playerContainer, text) {
-        clearBubble(playerContainer);
-        const bubble = scene.add.text(0, -70, text, { fontSize: '14px', fill: '#000', backgroundColor: '#ffffff', padding: { x: 12, y: 8 }, align: 'center', wordWrap: { width: 150 }, fontFamily: 'Malgun Gothic' }).setOrigin(0.5);
-        bubble.setAlpha(0.9); attachBubble(scene, playerContainer, bubble, 4000);
-    }
-    function showImageBubble(scene, playerContainer, url) {
-        clearBubble(playerContainer);
-        const key = 'media_' + Date.now() + Math.random();
-        scene.load.image(key, url);
-        scene.load.once('complete', () => {
-            const img = scene.add.image(0, -110, key);
-            const scale = 120 / Math.max(img.width, img.height); img.setScale(scale);
-            createBubbleFrame(scene, playerContainer, img, 6000);
-        }); scene.load.start();
-    }
-    function showVideoBubble(scene, playerContainer, url) {
-        clearBubble(playerContainer);
-        const btnText = scene.add.text(0, -80, "🎬 동영상 받기\n(Click)", { fontSize: '14px', fill: '#ffffff', backgroundColor: '#dc3545', padding: { x: 15, y: 10 }, align: 'center', fontWeight: 'bold', fontFamily: 'Malgun Gothic' }).setOrigin(0.5);
-        btnText.setInteractive({ useHandCursor: true }); btnText.on('pointerdown', () => window.open(url, '_blank'));
-        attachBubble(scene, playerContainer, btnText, 8000);
-    }
-    function showFileBubble(scene, playerContainer, url) {
-        clearBubble(playerContainer);
-        const btnText = scene.add.text(0, -80, "💾 파일 받기\n(Click)", { fontSize: '14px', fill: '#ffffff', backgroundColor: '#007bff', padding: { x: 15, y: 10 }, align: 'center', fontWeight: 'bold', fontFamily: 'Malgun Gothic' }).setOrigin(0.5);
-        btnText.setInteractive({ useHandCursor: true }); btnText.on('pointerdown', () => window.open(url, '_blank'));
-        attachBubble(scene, playerContainer, btnText, 8000);
-    }
-
-    window.addEventListener('resize', () => { game.scale.resize(window.innerWidth, window.innerHeight); });
+    
+    function showChatBubble(s,c,t){if(c.bubble){c.bubble.destroy();}const b=s.add.text(0,-90,t,{fontSize:'14px',fill:'#000',backgroundColor:'#fff',padding:{x:10,y:5}}).setOrigin(0.5);c.add(b);c.bubble=b;s.time.delayedCall(4000,()=>{if(c.bubble===b)b.destroy();});}
+    function showImageBubble(s, c, u) { if(c.bubble){c.bubble.destroy();} const k = 'm_'+Date.now(); s.load.image(k,u); s.load.once('complete',()=>{ const i=s.add.image(0,-130,k); i.setScale(120/Math.max(i.width,i.height)); const bg=s.add.rectangle(0,-130,i.displayWidth+10,i.displayHeight+10,0xffffff).setStrokeStyle(2,0x000000); const gr=s.add.container(0,0,[bg,i]); c.add(gr); c.bubble=gr; s.time.delayedCall(6000,()=>{if(c.bubble===gr)gr.destroy();}); }); s.load.start(); }
+    function showVideoBubble(s, c, u) { if(c.bubble){c.bubble.destroy();} const t = s.add.text(0,-100,"🎬 영상\n(Click)",{fontSize:'14px',fill:'#fff',backgroundColor:'#dc3545',padding:{x:15,y:10}}).setOrigin(0.5); t.setInteractive({useHandCursor:true}).on('pointerdown',()=>window.open(u,'_blank')); c.add(t); c.bubble=t; s.time.delayedCall(8000,()=>{if(c.bubble===t)t.destroy();}); }
+    function showFileBubble(s, c, u) { if(c.bubble){c.bubble.destroy();} const t = s.add.text(0,-100,"💾 파일\n(Click)",{fontSize:'14px',fill:'#fff',backgroundColor:'#007bff',padding:{x:15,y:10}}).setOrigin(0.5); t.setInteractive({useHandCursor:true}).on('pointerdown',()=>window.open(u,'_blank')); c.add(t); c.bubble=t; s.time.delayedCall(8000,()=>{if(c.bubble===t)t.destroy();}); }
+    window.addEventListener('resize', () => game.scale.resize(window.innerWidth, window.innerHeight));
 </script>
 </body>
 </html>
